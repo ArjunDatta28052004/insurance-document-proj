@@ -494,3 +494,29 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gray-400); }
+
+/* ── Edit / Save buttons ────────────────────────────────────────────────── */
+.edit-btn, .save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: opacity .2s;
+}
+.edit-btn {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+.edit-btn:hover { opacity: .8; }
+.save-btn {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+.save-btn:hover { opacity: .8; }

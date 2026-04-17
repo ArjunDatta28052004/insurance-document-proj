@@ -207,6 +207,44 @@
         } else { alert('error', data.message); }
     }
 
+    async function sendLoginOtp() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPass').value.trim();
+
+    if (!email || !password) {
+        alertBox("error", "Enter email and password");
+        return;
+    }
+
+    const btn = document.getElementById('loginSendOtpBtn');
+    btn.disabled = true;
+
+    try {
+        const res = await fetch('/send_login_otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await res.json();
+
+        if (!data.success) {
+            alertBox("error", data.message);
+            btn.disabled = false;
+            return;
+        }
+
+        // Move to OTP screen
+        document.getElementById('loginEmailDisplay').innerText = email;
+        showSection('loginStep2');
+
+    } catch (err) {
+        alertBox("error", "Network error");
+    }
+
+    btn.disabled = false;
+}
+
     document.addEventListener('keypress', e => {
         if (e.key !== 'Enter') return;
         if (document.getElementById('loginForm').style.display !== 'none') login();

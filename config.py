@@ -6,12 +6,21 @@ SQL_SERVER_CONN = (
 )
 
 UPLOAD_FOLDER = "uploads"
-CHROMA_DIR = "chroma_db"
+CHROMA_DIR    = "chroma_db"
 
-EMBED_MODEL = "all-minilm"
-LLM_MODEL = "llama2"
+EMBED_MODEL          = "nomic-embed-text"
+EMBED_WORKERS        = 6
+LLM_MODEL            = "llama2"
 SIMILARITY_THRESHOLD = 0.75
-TOP_K = 5
+TOP_K                = 5
 
-# Secret key for session management (replace with a fixed secret in production)
 SECRET_KEY = "insurance-app-secret-key-change-in-production"
+
+# ── SMTP / Email settings ─────────────────────────────────────────────────────
+# Gmail example — use an App Password, NOT your main password.
+# Generate one at: https://myaccount.google.com/apppasswords
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = 587
+SMTP_USER = "dattaarjun13@gmail.com"       
+SMTP_PASS = "wfvo pkre hwzo qklv"    
+SMTP_FROM = "InsuranceIQ <dattaarjun13@gmail.com>"  

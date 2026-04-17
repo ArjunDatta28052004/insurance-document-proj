@@ -1,138 +1,230 @@
 import pyodbc
 import numpy as np
 import hashlib
+import random
+import string
+from datetime import datetime, timedelta
 from config import SQL_SERVER_CONN
 
 
 def get_conn():
-    """Create and return database connection"""
     return pyodbc.connect(SQL_SERVER_CONN)
 
 
 def init_db():
-    """Initialize database tables if they don't exist"""
     conn = get_conn()
     cursor = conn.cursor()
-
     try:
-        # Users table
+        # Users
         cursor.execute('''
             IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='users' AND xtype='U')
             CREATE TABLE users (
-                user_id INT IDENTITY(1,1) PRIMARY KEY,
-                username NVARCHAR(100) UNIQUE NOT NULL,
-                password_hash NVARCHAR(255) NOT NULL,
-                created_at DATETIME DEFAULT GETDATE()
+                user_id        INT IDENTITY(1,1) PRIMARY KEY,
+                username       NVARCHAR(100) UNIQUE NOT NULL,
+                email          NVARCHAR(255) UNIQUE NOT NULL,
+                password_hash  NVARCHAR(255) NOT NULL,
+                is_verified    BIT DEFAULT 0,
+                created_at     DATETIME DEFAULT GETDATE()
             )
         ''')
 
-        # Documents table — each document is private to the uploading user
+        # OTP store (used for both registration & login)
+        cursor.execute('''
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='otp_store' AND xtype='U')
+            CREATE TABLE otp_store (
+                otp_id      INT IDENTITY(1,1) PRIMARY KEY,
+                email       NVARCHAR(255) NOT NULL,
+                otp_code    NVARCHAR(10)  NOT NULL,
+                purpose     NVARCHAR(20)  NOT NULL,   -- 'register' | 'login'
+                expires_at  DATETIME      NOT NULL,
+                used        BIT DEFAULT 0,
+                created_at  DATETIME DEFAULT GETDATE()
+            )
+        ''')
+
+        # Documents (private per user)
         cursor.execute('''
             IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='documents' AND xtype='U')
             CREATE TABLE documents (
-                doc_id INT IDENTITY(1,1) PRIMARY KEY,
-                user_id INT NOT NULL,
-                username NVARCHAR(100),
-                filename NVARCHAR(255) NOT NULL,
+                doc_id            INT IDENTITY(1,1) PRIMARY KEY,
+                user_id           INT NOT NULL,
+                username          NVARCHAR(100),
+                filename          NVARCHAR(255) NOT NULL,
                 original_filename NVARCHAR(255),
-                file_path NVARCHAR(500),
-                upload_date DATETIME DEFAULT GETDATE(),
+                file_path         NVARCHAR(500),
+                upload_date       DATETIME DEFAULT GETDATE(),
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
         ''')
 
-        # Questions table — each question is private to the asking user
+        # Questions (private per user)
         cursor.execute('''
             IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='questions' AND xtype='U')
             CREATE TABLE questions (
-                question_id INT IDENTITY(1,1) PRIMARY KEY,
-                user_id INT NOT NULL,
-                username NVARCHAR(100),
+                question_id   INT IDENTITY(1,1) PRIMARY KEY,
+                user_id       INT NOT NULL,
+                username      NVARCHAR(100),
                 question_text NVARCHAR(MAX) NOT NULL,
-                embedding VARBINARY(MAX),
-                asked_date DATETIME DEFAULT GETDATE(),
+                embedding     VARBINARY(MAX),
+                asked_date    DATETIME DEFAULT GETDATE(),
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
         ''')
 
-        # Answers table — linked to questions (inherently private by join)
+        # Answers
         cursor.execute('''
             IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='answers' AND xtype='U')
             CREATE TABLE answers (
-                answer_id INT IDENTITY(1,1) PRIMARY KEY,
-                question_id INT NOT NULL,
-                verdict NVARCHAR(20),          -- APPROVED / DENIED / PARTIAL / UNCLEAR
-                answer_text NVARCHAR(MAX),
+                answer_id        INT IDENTITY(1,1) PRIMARY KEY,
+                question_id      INT NOT NULL,
+                verdict          NVARCHAR(20),
+                answer_text      NVARCHAR(MAX),
                 clause_reference NVARCHAR(MAX),
-                source_doc NVARCHAR(255),
-                source_page INT,
+                source_doc       NVARCHAR(255),
+                source_page      INT,
                 confidence_score FLOAT,
-                is_from_cache BIT DEFAULT 0,
-                created_at DATETIME DEFAULT GETDATE(),
+                is_from_cache    BIT DEFAULT 0,
+                created_at       DATETIME DEFAULT GETDATE(),
                 FOREIGN KEY (question_id) REFERENCES questions(question_id)
             )
         ''')
 
         conn.commit()
         print("Database initialized successfully")
-
     except Exception as e:
-        print(f"Error initializing database: {e}")
-        import traceback
-        traceback.print_exc()
+        print(f"DB init error: {e}")
+        import traceback; traceback.print_exc()
         conn.rollback()
     finally:
         conn.close()
 
 
-# ── Auth helpers ──────────────────────────────────────────────────────────────
+# ── Password ──────────────────────────────────────────────────────────────────
 
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
 
-def register_user(username, password):
+# ── OTP helpers ───────────────────────────────────────────────────────────────
+
+def generate_otp(length=6):
+    return ''.join(random.choices(string.digits, k=length))
+
+
+def store_otp(email, purpose):
+    """Generate, store and return a fresh OTP. Invalidates any prior OTPs for this email+purpose."""
+    otp = generate_otp()
+    expires_at = datetime.now() + timedelta(minutes=10)
+    conn = get_conn()
+    cursor = conn.cursor()
+    # Invalidate old OTPs
+    cursor.execute(
+        "UPDATE otp_store SET used=1 WHERE email=? AND purpose=? AND used=0",
+        email, purpose
+    )
+    cursor.execute(
+        "INSERT INTO otp_store (email, otp_code, purpose, expires_at) VALUES (?,?,?,?)",
+        email, otp, purpose, expires_at
+    )
+    conn.commit()
+    conn.close()
+    return otp
+
+
+def verify_otp(email, otp_code, purpose):
+    """Return True if OTP is valid, unused and not expired. Marks it used."""
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute(
+        """SELECT otp_id FROM otp_store
+           WHERE email=? AND otp_code=? AND purpose=? AND used=0 AND expires_at > GETDATE()""",
+        email, otp_code, purpose
+    )
+    row = cursor.fetchone()
+    if row:
+        cursor.execute("UPDATE otp_store SET used=1 WHERE otp_id=?", row[0])
+        conn.commit()
+    conn.close()
+    return row is not None
+
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+def register_user(username, email, password):
+    """Create user (unverified). Returns (True, msg) or (False, msg)."""
     try:
         conn = get_conn()
         cursor = conn.cursor()
         cursor.execute(
-            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
-            username, hash_password(password)
+            "INSERT INTO users (username, email, password_hash, is_verified) VALUES (?,?,?,0)",
+            username, email, hash_password(password)
         )
         conn.commit()
         conn.close()
-        return True, "Registration successful"
-    except pyodbc.IntegrityError:
-        return False, "Username already exists"
+        return True, "User created"
+    except pyodbc.IntegrityError as e:
+        msg = str(e)
+        if 'username' in msg.lower():
+            return False, "Username already taken"
+        return False, "Email already registered"
     except Exception as e:
-        return False, f"Registration failed: {str(e)}"
+        return False, f"Registration failed: {e}"
 
 
-def verify_user(username, password):
-    try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT user_id FROM users WHERE username = ? AND password_hash = ?",
-            username, hash_password(password)
-        )
-        row = cursor.fetchone()
-        conn.close()
-        return row[0] if row else None
-    except Exception as e:
-        print(f"Login error: {e}")
-        return None
+def mark_user_verified(email):
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET is_verified=1 WHERE email=?", email)
+    conn.commit()
+    conn.close()
 
 
-# ── Document helpers ──────────────────────────────────────────────────────────
+def get_user_by_email(email):
+    """Returns (user_id, username, is_verified) or None."""
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT user_id, username, is_verified FROM users WHERE email=?", email
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return row  # (user_id, username, is_verified) or None
+
+
+def verify_user_password(email, password):
+    """Returns user_id if email+password match and account is verified, else None."""
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT user_id, is_verified FROM users WHERE email=? AND password_hash=?",
+        email, hash_password(password)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None, "invalid_credentials"
+    if not row[1]:
+        return None, "not_verified"
+    return row[0], "ok"
+
+
+def get_username_by_id(user_id):
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute("SELECT username FROM users WHERE user_id=?", user_id)
+    row = cursor.fetchone()
+    conn.close()
+    return row[0] if row else "Unknown"
+
+
+# ── Documents ─────────────────────────────────────────────────────────────────
 
 def save_document(user_id, username, filename, original_filename, filepath):
-    """Save document metadata linked to this user only"""
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
         """INSERT INTO documents (user_id, username, filename, original_filename, file_path)
-           VALUES (?, ?, ?, ?, ?)""",
+           VALUES (?,?,?,?,?)""",
         user_id, username, filename, original_filename, filepath
     )
     conn.commit()
@@ -140,32 +232,25 @@ def save_document(user_id, username, filename, original_filename, filepath):
 
 
 def get_user_documents(user_id):
-    """Return only documents uploaded by this user"""
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
         """SELECT doc_id, filename, original_filename, upload_date
-           FROM documents WHERE user_id = ? ORDER BY upload_date DESC""",
+           FROM documents WHERE user_id=? ORDER BY upload_date DESC""",
         user_id
     )
-    docs = []
-    for row in cursor.fetchall():
-        docs.append({
-            'doc_id': row[0],
-            'filename': row[1],
-            'original_filename': row[2],
-            'upload_date': str(row[3])
-        })
+    docs = [{'doc_id': r[0], 'filename': r[1],
+              'original_filename': r[2], 'upload_date': str(r[3])}
+            for r in cursor.fetchall()]
     conn.close()
     return docs
 
 
 def check_document_exists_for_user(user_id, filename):
-    """Check if this exact filename was already uploaded by this user"""
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT COUNT(*) FROM documents WHERE user_id = ? AND filename = ?",
+        "SELECT COUNT(*) FROM documents WHERE user_id=? AND filename=?",
         user_id, filename
     )
     count = cursor.fetchone()[0]
@@ -174,12 +259,10 @@ def check_document_exists_for_user(user_id, filename):
 
 
 def delete_document(user_id, doc_id):
-    """Delete a document belonging to the user"""
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
-        "DELETE FROM documents WHERE doc_id = ? AND user_id = ?",
-        doc_id, user_id
+        "DELETE FROM documents WHERE doc_id=? AND user_id=?", doc_id, user_id
     )
     deleted = cursor.rowcount
     conn.commit()
@@ -187,18 +270,15 @@ def delete_document(user_id, doc_id):
     return deleted > 0
 
 
-# ── Q&A helpers ───────────────────────────────────────────────────────────────
+# ── Q&A ───────────────────────────────────────────────────────────────────────
 
 def save_question(user_id, username, question_text, embedding_array):
-    """Save a question; returns new question_id"""
     conn = get_conn()
     cursor = conn.cursor()
-    emb_bytes = embedding_array.tobytes()
     cursor.execute(
         """INSERT INTO questions (user_id, username, question_text, embedding)
-           OUTPUT INSERTED.question_id
-           VALUES (?, ?, ?, ?)""",
-        user_id, username, question_text, emb_bytes
+           OUTPUT INSERTED.question_id VALUES (?,?,?,?)""",
+        user_id, username, question_text, embedding_array.tobytes()
     )
     qid = cursor.fetchone()[0]
     conn.commit()
@@ -208,7 +288,6 @@ def save_question(user_id, username, question_text, embedding_array):
 
 def save_answer(question_id, verdict, answer_text, clause_reference,
                 source_doc, source_page, confidence, is_from_cache=False):
-    """Save an answer; returns new answer_id"""
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
@@ -216,7 +295,7 @@ def save_answer(question_id, verdict, answer_text, clause_reference,
                (question_id, verdict, answer_text, clause_reference,
                 source_doc, source_page, confidence_score, is_from_cache)
            OUTPUT INSERTED.answer_id
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?,?,?,?,?,?,?,?)""",
         question_id, verdict, answer_text, clause_reference,
         source_doc, source_page, confidence, is_from_cache
     )
@@ -226,30 +305,27 @@ def save_answer(question_id, verdict, answer_text, clause_reference,
     return aid
 
 
-def fetch_user_questions_with_answers(user_id):
-    """
-    Return all questions + answers for this user only.
-    Returns list of tuples:
-    (question_id, question_text, embedding_bytes, answer_text, verdict,
-     clause_reference, confidence, source_doc, source_page, answer_id)
-    """
+def update_answer(answer_id, new_explanation, new_verdict):
     conn = get_conn()
     cursor = conn.cursor()
     cursor.execute(
-        """SELECT
-               q.question_id,
-               q.question_text,
-               q.embedding,
-               a.answer_text,
-               a.verdict,
-               a.clause_reference,
-               a.confidence_score,
-               a.source_doc,
-               a.source_page,
-               a.answer_id
+        "UPDATE answers SET answer_text=?, verdict=? WHERE answer_id=?",
+        new_explanation, new_verdict, answer_id
+    )
+    conn.commit()
+    conn.close()
+
+
+def fetch_user_questions_with_answers(user_id):
+    conn = get_conn()
+    cursor = conn.cursor()
+    cursor.execute(
+        """SELECT q.question_id, q.question_text, q.embedding,
+                  a.answer_text, a.verdict, a.clause_reference,
+                  a.confidence_score, a.source_doc, a.source_page, a.answer_id
            FROM questions q
            LEFT JOIN answers a ON q.question_id = a.question_id
-           WHERE q.user_id = ?
+           WHERE q.user_id=?
            ORDER BY q.asked_date DESC""",
         user_id
     )
@@ -259,44 +335,31 @@ def fetch_user_questions_with_answers(user_id):
 
 
 def get_user_history(user_id):
-    """Return formatted history for this user only"""
     rows = fetch_user_questions_with_answers(user_id)
-    history = []
-    for row in rows:
-        history.append({
-            'question_id': row[0],
-            'question': row[1],
-            'answer': row[3] or 'No answer yet',
-            'verdict': row[4] or 'UNCLEAR',
-            'clause_reference': row[5] or '',
-            'confidence': float(row[6]) if row[6] is not None else 0.0,
-            'source_doc': row[7] or 'N/A',
-            'source_page': row[8] or 0,
-            'answer_id': row[9]
-        })
-    return history
+    return [{
+        'question_id':    r[0],
+        'question':       r[1],
+        'answer':         r[3] or 'No answer yet',
+        'verdict':        r[4] or 'UNCLEAR',
+        'clause_reference': r[5] or '',
+        'confidence':     float(r[6]) if r[6] is not None else 0.0,
+        'source_doc':     r[7] or 'N/A',
+        'source_page':    r[8] or 0,
+        'answer_id':      r[9]
+    } for r in rows]
 
 
 def get_statistics(user_id):
-    """Per-user statistics"""
     conn = get_conn()
     cursor = conn.cursor()
-
-    cursor.execute("SELECT COUNT(*) FROM documents WHERE user_id = ?", user_id)
-    total_docs = cursor.fetchone()[0]
-
-    cursor.execute("SELECT COUNT(*) FROM questions WHERE user_id = ?", user_id)
-    total_questions = cursor.fetchone()[0]
-
+    cursor.execute("SELECT COUNT(*) FROM documents WHERE user_id=?", user_id)
+    docs = cursor.fetchone()[0]
+    cursor.execute("SELECT COUNT(*) FROM questions WHERE user_id=?", user_id)
+    qs = cursor.fetchone()[0]
     cursor.execute(
         """SELECT COUNT(*) FROM answers a
-           JOIN questions q ON a.question_id = q.question_id
-           WHERE q.user_id = ?""", user_id)
-    total_answers = cursor.fetchone()[0]
-
+           JOIN questions q ON a.question_id=q.question_id
+           WHERE q.user_id=?""", user_id)
+    ans = cursor.fetchone()[0]
     conn.close()
-    return {
-        'total_docs': total_docs,
-        'total_questions': total_questions,
-        'total_answers': total_answers
-    }
+    return {'total_docs': docs, 'total_questions': qs, 'total_answers': ans}

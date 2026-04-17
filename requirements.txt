@@ -7,3 +7,5 @@ ollama
 pypdf
 numpy
 python-dotenv
+sentence-transformers
+langchain-huggingface
