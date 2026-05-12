@@ -10,7 +10,7 @@ CHROMA_DIR    = "chroma_db"
 
 EMBED_MODEL          = "nomic-embed-text"
 EMBED_WORKERS        = 6
-LLM_MODEL            = "llama2"
+LLM_MODEL            = "llama3"
 SIMILARITY_THRESHOLD = 0.75
 TOP_K                = 5
 

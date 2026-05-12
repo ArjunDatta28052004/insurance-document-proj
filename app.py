@@ -125,6 +125,12 @@ def login_page():
         return redirect(url_for("home"))
     return render_template("login.html")
 
+@app.route("/check_session")
+def check_session():
+    return {
+        "logged_in": "user_id" in session,
+        "session_data": dict(session)
+    }
 
 # ── Step 1: Send OTP for login ────────────────────────────────────────────────
 @app.route("/send_login_otp", methods=["POST"])
@@ -235,9 +241,12 @@ def logout():
 
 @app.route("/home")
 def home():
+    print("SESSION:", dict(session))
+
     if "user_id" not in session:
-        return redirect(url_for("login_page"))
-    return render_template("index.html", username=session["username"])
+        return redirect("/login_page")
+
+    return render_template("dashboard.html", username=session["username"])
 
 
 # ── Document routes ───────────────────────────────────────────────────────────
@@ -310,7 +319,7 @@ def remove_document(doc_id):
     return jsonify({"success": False, "message": "Deletion failed"}), 500
 
 
-# ── Claim query — NO cache ────────────────────────────────────────────────────
+# ── Claim query ────────────────────────────────────────────────────
 
 @app.route("/ask", methods=["POST"])
 def ask_question():
@@ -442,4 +451,4 @@ def stats():
 
 if __name__ == "__main__":
     print("Starting InsuranceIQ...")
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=True, host="0.0.0.0", port=5000, use_reloader=False)

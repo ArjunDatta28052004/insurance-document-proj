@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InsuranceIQ Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+:root {
+  --navy:    #0f1e35;
+  --navy-2:  #162843;
+  --blue:    #1d6cf5;
+  --blue-lt: #3d8bff;
+  --teal:    #06b6a8;
+  --gold:    #f5a623;
+  --green:   #22c55e;
+  --red:     #ef4444;
+  --amber:   #f59e0b;
+  --bg:      #f4f7fc;
+  --card:    #ffffff;
+  --border:  #e2e9f4;
+  --text:    #1e293b;
+  --muted:   #64748b;
+  --radius:  14px;
+  --shadow:  0 4px 24px rgba(15,30,53,0.10);
+  --shadow-lg: 0 12px 48px rgba(15,30,53,0.16);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+}
+
+/* ── Sidebar ─────────────────────────────────────────── */
+.sidebar {
+  width: 240px;
+  min-height: 100vh;
+  background: var(--navy);
+  display: flex;
+  flex-direction: column;
+  padding: 28px 18px;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+}
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 28px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 24px;
+}
+
+.sidebar-logo .shield {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.sidebar-logo .brand {
+  font-family: 'DM Serif Display', serif;
+  font-size: 20px;
+  color: #fff;
+  letter-spacing: 0.3px;
+}
+.sidebar-logo .brand span {
+  color: var(--teal);
+}
+
+nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255,255,255,0.6);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  width: 100%;
+}
+.nav-btn .icon { font-size: 18px; width: 22px; text-align: center; }
+.nav-btn:hover { background: rgba(255,255,255,0.07); color: #fff; }
+.nav-btn.active { background: var(--blue); color: #fff; box-shadow: 0 4px 16px rgba(29,108,245,0.35); }
+
+.sidebar-footer {
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 18px;
+  margin-top: 12px;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.05);
+  margin-bottom: 8px;
+}
+.user-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--teal));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; color: #fff; font-size: 13px;
+}
+.user-name { font-size: 13px; color: rgba(255,255,255,0.85); font-weight: 500; }
+.user-role { font-size: 11px; color: rgba(255,255,255,0.4); }
+
+.logout-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(239,68,68,0.12);
+  color: #fc8181;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  transition: all 0.18s;
+}
+.logout-btn:hover { background: rgba(239,68,68,0.22); color: #fca5a5; }
+
+/* ── Main ────────────────────────────────────────────── */
+.main {
+  margin-left: 240px;
+  flex: 1;
+  padding: 32px 36px;
+  min-height: 100vh;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.page-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 26px;
+  color: var(--navy);
+}
+.page-subtitle { color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+/* Stats row */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.stat-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.stat-icon {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.stat-icon.blue  { background: #eff4ff; }
+.stat-icon.teal  { background: #f0fdfc; }
+.stat-icon.gold  { background: #fffbeb; }
+.stat-num { font-size: 24px; font-weight: 700; color: var(--navy); line-height: 1; }
+.stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ── Cards ────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+.card-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 18px;
+  color: var(--navy);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Form controls ────────────────────────────────────── */
+label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+textarea, input[type="text"], input[type="file"], select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: #f9fbfe;
+  outline: none;
+  transition: border-color 0.18s;
+}
+textarea:focus, input[type="text"]:focus {
+  border-color: var(--blue);
+  background: #fff;
+}
+textarea { resize: vertical; min-height: 90px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--blue-lt); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(29,108,245,0.3); }
+.btn-primary:active { transform: translateY(0); }
+.btn-outline { background: transparent; color: var(--blue); border: 1.5px solid var(--blue); }
+.btn-outline:hover { background: #eff4ff; }
+.btn-danger { background: transparent; color: var(--red); border: 1.5px solid var(--red); font-size: 13px; padding: 7px 14px; }
+.btn-danger:hover { background: #fee2e2; }
+
+/* ── Answer box ───────────────────────────────────────── */
+.answer-card {
+  margin-top: 20px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  overflow: hidden;
+  animation: slideIn 0.3s ease;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.answer-header {
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.answer-header.APPROVED { background: #f0fdf4; border-bottom: 1.5px solid #bbf7d0; }
+.answer-header.DENIED   { background: #fef2f2; border-bottom: 1.5px solid #fecaca; }
+.answer-header.UNCLEAR  { background: #fffbeb; border-bottom: 1.5px solid #fde68a; }
+.answer-header.ERROR    { background: #fef2f2; border-bottom: 1.5px solid #fecaca; }
+
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.verdict-badge.APPROVED { background: #dcfce7; color: #15803d; }
+.verdict-badge.DENIED   { background: #fee2e2; color: #b91c1c; }
+.verdict-badge.UNCLEAR  { background: #fef3c7; color: #92400e; }
+.verdict-badge.ERROR    { background: #fee2e2; color: #b91c1c; }
+
+.confidence-pill {
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(0,0,0,0.04);
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+
+.answer-body { padding: 20px; background: #fff; }
+.answer-section { margin-bottom: 14px; }
+.answer-section:last-child { margin-bottom: 0; }
+.answer-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 4px;
+}
+.answer-section-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.clause-text {
+  font-style: italic;
+  background: #f8faff;
+  border-left: 3px solid var(--blue);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+  color: var(--navy-2);
+}
+.source-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── Feedback section ─────────────────────────────────── */
+.feedback-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--border);
+}
+.feedback-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.feedback-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1.5px solid;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.feedback-btn.correct {
+  border-color: var(--green);
+  color: var(--green);
+  background: transparent;
+}
+.feedback-btn.correct:hover { background: #f0fdf4; }
+.feedback-btn.incorrect {
+  border-color: var(--red);
+  color: var(--red);
+  background: transparent;
+}
+.feedback-btn.incorrect:hover { background: #fef2f2; }
+
+.feedback-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  animation: fadeIn 0.2s ease;
+}
+.feedback-toast.saved { background: #dcfce7; color: #15803d; }
+.feedback-toast.discarded { background: #fee2e2; color: #b91c1c; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Correction form */
+.correction-form {
+  margin-top: 14px;
+  padding: 16px;
+  background: #fff9f0;
+  border-radius: 10px;
+  border: 1.5px solid #fde68a;
+  animation: slideIn 0.25s ease;
+}
+.correction-form label { color: #92400e; }
+.verdict-select {
+  margin-bottom: 10px;
+  width: auto;
+  min-width: 180px;
+}
+.submit-correction {
+  background: var(--amber);
+  color: #fff;
+  border: none;
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.submit-correction:hover { background: #d97706; }
+
+/* ── Upload area ──────────────────────────────────────── */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 36px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #f9fbfe;
+  position: relative;
+}
+.drop-zone:hover { border-color: var(--blue); background: #eff4ff; }
+.drop-zone.drag-over { border-color: var(--blue); background: #eff4ff; }
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+.drop-icon { font-size: 36px; margin-bottom: 10px; }
+.drop-text { font-size: 14px; color: var(--muted); }
+.drop-text span { color: var(--blue); font-weight: 600; }
+
+.progress-bar-wrap {
+  background: var(--border);
+  border-radius: 6px;
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  display: none;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--teal));
+  border-radius: 6px;
+  transition: width 0.5s ease;
+  width: 0%;
+}
+
+/* ── Document list ────────────────────────────────────── */
+.doc-list { display: flex; flex-direction: column; gap: 8px; }
+.doc-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f8faff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: all 0.18s;
+}
+.doc-item:hover { border-color: var(--blue); background: #eff4ff; }
+.doc-icon { font-size: 20px; }
+.doc-info { flex: 1; }
+.doc-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.doc-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ── History ──────────────────────────────────────────── */
+.history-list { display: flex; flex-direction: column; gap: 12px; }
+.history-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.18s;
+}
+.history-item:hover { border-color: var(--blue); box-shadow: var(--shadow); }
+.history-q {
+  padding: 12px 16px;
+  background: #f8faff;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--navy);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.history-q-icon { color: var(--blue); font-size: 15px; margin-top: 1px; }
+.history-a {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+.history-a-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.history-a-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+/* ── Loading spinner ──────────────────────────────────── */
+.spinner {
+  display: inline-block;
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Toast notifications ──────────────────────────────── */
+.toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 9999;
+}
+.toast {
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 0.3s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.success { background: #fff; border-left: 4px solid var(--green); color: var(--text); }
+.toast.error   { background: #fff; border-left: 4px solid var(--red); color: var(--text); }
+.toast.info    { background: #fff; border-left: 4px solid var(--blue); color: var(--text); }
+@keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; } }
+
+/* ── Sections ─────────────────────────────────────────── */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── Empty state ──────────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--muted);
+}
+.empty-state-icon { font-size: 40px; margin-bottom: 12px; }
+.empty-state-text { font-size: 15px; }
+
+/* ── Responsive tweaks ────────────────────────────────── */
+@media (max-width: 768px) {
+  .sidebar { width: 200px; }
+  .main { margin-left: 200px; padding: 20px; }
+  .stats-row { grid-template-columns: 1fr; }
+}
+
+/* ── Batch result items ───────────────────────────────── */
+#batchResultsList .history-item { animation: slideIn 0.3s ease; }
+#batchResultsList .history-a    { padding: 14px 16px; }
+
+.batch-summary-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600;
+  padding: 4px 12px; border-radius: 20px;
+}
+
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <span class="shield">🛡️</span>
+    <span class="brand">Insurance<span>IQ</span></span>
+  </div>
+
+  <nav>
+    <button class="nav-btn active" id="nav-ask" onclick="showSection('ask')">
+      <span class="icon">💬</span> Ask Query
+    </button>
+    <button class="nav-btn" id="nav-upload" onclick="showSection('upload')">
+      <span class="icon">📄</span> Upload Policy
+    </button>
+    <button class="nav-btn" id="nav-batch" onclick="showSection('batch')">
+      <span class="icon">⚡</span> Batch Process
+    </button>
+    <button class="nav-btn" id="nav-history" onclick="showSection('history')">
+      <span class="icon">🕐</span> History
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="user-chip">
+      <div class="user-avatar" id="avatarInitial">U</div>
+      <div>
+        <div class="user-name" id="sidebarUsername">{{ username }}</div>
+        <div class="user-role">Policy Analyst</div>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="logout()">
+      <span>🚪</span> Sign Out
+    </button>
+  </div>
+</aside>
+
+<!-- Main -->
+<main class="main">
+
+  <!-- ASK SECTION -->
+  <div id="section-ask" class="section active">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Ask Insurance Query</div>
+        <div class="page-subtitle">Get instant answers from your uploaded policy documents</div>
+      </div>
+      <button class="btn btn-outline" onclick="showSection('upload')">+ Upload Policy</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card">
+        <div class="stat-icon blue">📁</div>
+        <div>
+          <div class="stat-num" id="statDocs">—</div>
+          <div class="stat-label">Policies Uploaded</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon teal">❓</div>
+        <div>
+          <div class="stat-num" id="statQs">—</div>
+          <div class="stat-label">Queries Asked</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon gold">✅</div>
+        <div>
+          <div class="stat-num" id="statAns">—</div>
+          <div class="stat-label">Answers Saved</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">💬 Your Question</div>
+      <label>Describe your insurance query</label>
+      <textarea id="questionInput" placeholder="e.g. Is damage from flooding covered under my policy? What is the deductible for hospital stays?"></textarea>
+      <div style="margin-top:12px">
+        <button class="btn btn-primary" id="askBtn" onclick="askQuestion()">
+          <span>🔍</span> Analyse Query
+        </button>
+      </div>
+
+      <!-- Answer result -->
+      <div id="answerContainer"></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD SECTION -->
+  <div id="section-upload" class="section">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Upload Policy Document</div>
+        <div class="page-subtitle">PDF files only — each user's documents stay private</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📤 Upload New Policy</div>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="pdfFileInput" accept=".pdf" onchange="handleFileSelect(event)">
+        <div class="drop-icon">📋</div>
+        <div class="drop-text">Drag & drop a PDF here or <span>browse files</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">Max 50MB · PDF only</div>
+      </div>
+      <div id="selectedFileName" style="margin-top:10px;font-size:13px;color:var(--blue);display:none;font-weight:500"></div>
+
+      <div class="progress-bar-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div id="uploadStatusText" style="font-size:13px;color:var(--muted);margin-top:8px"></div>
+
+      <button class="btn btn-primary" onclick="uploadPdf()" style="margin-top:14px" id="uploadBtn">
+        <span>⬆️</span> Upload & Process
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📁 Your Documents</div>
+      <div id="docList" class="doc-list">
+        <div class="empty-state"><div class="empty-state-icon">📂</div><div class="empty-state-text">No documents uploaded yet</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH SECTION -->
+  <div id="section-batch" class="section">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Batch Processing</div>
+        <div class="page-subtitle">Process multiple questions at once — results appear live below</div>
+      </div>
+      <button class="btn btn-outline" id="batchExportBtn" onclick="exportBatchResults()" style="display:none">📥 Export Results</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⚡ Batch Q&A</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px">
+        Upload an Excel file with a <strong>"Question"</strong> column. Each question will be processed live and shown below with feedback options.
+      </p>
+
+      <div class="drop-zone" id="batchDropZone" style="padding:24px 36px">
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls" onchange="handleBatchFileSelect(event)">
+        <div class="drop-icon">📊</div>
+        <div class="drop-text">Drag & drop an Excel file or <span>browse</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">.xlsx or .xls · Must have a "Question" column</div>
+      </div>
+      <div id="batchFileName" style="margin-top:10px;font-size:13px;color:var(--blue);display:none;font-weight:500"></div>
+
+      <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="batchRunBtn" onclick="runBatch()">
+          <span>⚡</span> Start Processing
+        </button>
+        <button class="btn btn-outline" id="batchStopBtn" onclick="stopBatch()" style="display:none;border-color:var(--red);color:var(--red)">
+          ⛔ Stop
+        </button>
+        <div id="batchProgressText" style="font-size:13px;color:var(--muted)"></div>
+      </div>
+
+      <!-- Overall progress bar -->
+      <div class="progress-bar-wrap" id="batchProgressWrap" style="margin-top:14px">
+        <div class="progress-bar" id="batchProgressBar"></div>
+      </div>
+    </div>
+
+    <!-- Live results -->
+    <div id="batchResultsSection" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--navy)">
+          Live Results <span id="batchCounter" style="font-family:'DM Sans',sans-serif;font-size:14px;color:var(--muted);font-weight:400"></span>
+        </div>
+        <div style="display:flex;gap:8px;font-size:12px">
+          <span class="verdict-badge APPROVED" id="batchCountApproved">✅ 0 Approved</span>
+          <span class="verdict-badge DENIED"   id="batchCountDenied">❌ 0 Denied</span>
+          <span class="verdict-badge UNCLEAR"  id="batchCountUnclear">⚠️ 0 Unclear</span>
+        </div>
+      </div>
+      <div id="batchResultsList" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY SECTION -->
+  <div id="section-history" class="section">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Query History</div>
+        <div class="page-subtitle">All your saved questions and verified answers</div>
+      </div>
+      <button class="btn btn-outline" onclick="exportHistory()">📥 Export Excel</button>
+    </div>
+
+    <div id="historyContainer">
+      <div class="empty-state"><div class="empty-state-icon">🕐</div><div class="empty-state-text">Loading history...</div></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ── Username setup ────────────────────────────────────────────
+(function(){
+  const name = document.getElementById('sidebarUsername').innerText.trim();
+  document.getElementById('avatarInitial').innerText = name.charAt(0).toUpperCase();
+})();
+
+// ── Section nav ───────────────────────────────────────────────
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('section-' + id).classList.add('active');
+  document.getElementById('nav-' + id).classList.add('active');
+  if (id === 'history') loadHistory();
+  if (id === 'upload') loadDocuments();
+  if (id === 'ask') loadStats();
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span>${icons[type]}</span> ${msg}`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ── Stats ─────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch('/stats');
+    const d = await res.json();
+    if (d.success) {
+      document.getElementById('statDocs').innerText = d.stats.total_docs;
+      document.getElementById('statQs').innerText   = d.stats.total_questions;
+      document.getElementById('statAns').innerText  = d.stats.total_answers;
+    }
+  } catch(e) {}
+}
+loadStats();
+
+// ── ASK QUESTION ──────────────────────────────────────────────
+async function askQuestion() {
+  const q = document.getElementById('questionInput').value.trim();
+  if (!q) { showToast('Please enter a question', 'error'); return; }
+
+  const btn = document.getElementById('askBtn');
+  btn.innerHTML = '<span class="spinner"></span> Analysing...';
+  btn.disabled = true;
+
+  document.getElementById('answerContainer').innerHTML = '';
+
+  try {
+    const res  = await fetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      renderAnswer(data);
+    } else {
+      showToast(data.message || 'Failed to get answer', 'error');
+    }
+  } catch(e) {
+    showToast('Network error. Please try again.', 'error');
+  } finally {
+    btn.innerHTML = '<span>🔍</span> Analyse Query';
+    btn.disabled = false;
+  }
+}
+
+// ── RENDER ANSWER + FEEDBACK ──────────────────────────────────
+function renderAnswer(data) {
+  const conf   = (data.confidence * 100).toFixed(1);
+  const vClass = (data.verdict || 'UNCLEAR').trim().toUpperCase();
+  const icons  = { APPROVED: '✅', DENIED: '❌', UNCLEAR: '⚠️', ERROR: '🔴' };
+
+  const html = `
+    <div class="answer-card">
+      <div class="answer-header ${vClass}">
+        <div class="verdict-badge ${vClass}">${icons[vClass] || '❓'} ${vClass}</div>
+        <div class="confidence-pill">Confidence: ${conf}%</div>
+      </div>
+      <div class="answer-body">
+        <div class="answer-section">
+          <div class="answer-section-label">Explanation</div>
+          <div class="answer-section-text">${data.answer}</div>
+        </div>
+        <div class="answer-section">
+          <div class="answer-section-label">Policy Clause</div>
+          <div class="clause-text">${data.clause_reference}</div>
+        </div>
+        <div class="answer-section">
+          <div class="answer-section-label">Source</div>
+          <span class="source-tag">📄 ${data.source_doc} &nbsp;·&nbsp; Page ${data.source_page}</span>
+        </div>
+
+        <!-- FEEDBACK -->
+        <div class="feedback-section" id="feedbackSection-${data.answer_id}">
+          <div class="feedback-label">🤔 Is this answer correct?</div>
+          <div class="feedback-actions">
+            <button class="feedback-btn correct" onclick="submitFeedback(${data.answer_id}, true, '${vClass}', this)">
+              👍 Yes, it's correct
+            </button>
+            <button class="feedback-btn incorrect" onclick="toggleCorrectionForm(${data.answer_id}, this)">
+              👎 No, let me correct it
+            </button>
+          </div>
+          <div id="correctionForm-${data.answer_id}" style="display:none">
+            <div class="correction-form">
+              <label>Correct Verdict</label>
+              <select class="verdict-select" id="corrVerdict-${data.answer_id}">
+                <option value="APPROVED">✅ APPROVED</option>
+                <option value="DENIED">❌ DENIED</option>
+                <option value="UNCLEAR">⚠️ UNCLEAR</option>
+              </select>
+              <label style="margin-top:10px">Correct Explanation</label>
+              <textarea id="corrText-${data.answer_id}" rows="3" placeholder="Enter the correct answer or explanation...">${data.answer}</textarea>
+              <div style="margin-top:10px;display:flex;gap:8px">
+                <button class="submit-correction" onclick="submitCorrection(${data.answer_id})">
+                  💾 Save Correction
+                </button>
+                <button onclick="cancelCorrection(${data.answer_id})" style="background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:13px">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('answerContainer').innerHTML = html;
+}
+
+// Feedback: correct → keep saved record as-is
+async function submitFeedback(answerId, isCorrect, verdict, btn) {
+  if (isCorrect) {
+    // Answer already saved from /ask — just acknowledge
+    const section = document.getElementById('feedbackSection-' + answerId);
+    section.innerHTML = `<div class="feedback-toast saved">✅ Answer confirmed and saved to your history!</div>`;
+    showToast('Answer saved to history', 'success');
+    loadStats();
+  }
+}
+
+// Toggle correction form
+function toggleCorrectionForm(answerId, btn) {
+  const form = document.getElementById('correctionForm-' + answerId);
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+}
+
+function cancelCorrection(answerId) {
+  document.getElementById('correctionForm-' + answerId).style.display = 'none';
+}
+
+// Submit user-provided correction → update answer in DB
+async function submitCorrection(answerId) {
+  const verdict     = document.getElementById('corrVerdict-' + answerId).value;
+  const explanation = document.getElementById('corrText-' + answerId).value.trim();
+
+  if (!explanation) { showToast('Please enter a correction', 'error'); return; }
+
+  try {
+    const res = await fetch('/edit_answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answer_id: answerId, verdict, explanation })
+    });
+    const d = await res.json();
+
+    if (d.success) {
+      const section = document.getElementById('feedbackSection-' + answerId);
+      section.innerHTML = `<div class="feedback-toast saved">✏️ Your correction has been saved!</div>`;
+      showToast('Correction saved successfully', 'success');
+      loadStats();
+    } else {
+      showToast('Failed to save correction', 'error');
+    }
+  } catch(e) {
+    showToast('Network error', 'error');
+  }
+}
+
+// ── UPLOAD ────────────────────────────────────────────────────
+let selectedFile = null;
+
+function handleFileSelect(e) {
+  selectedFile = e.target.files[0];
+  if (selectedFile) {
+    const nameEl = document.getElementById('selectedFileName');
+    nameEl.innerText = '📎 ' + selectedFile.name;
+    nameEl.style.display = 'block';
+  }
+}
+
+// Drag-and-drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.pdf')) {
+    selectedFile = file;
+    document.getElementById('selectedFileName').innerText = '📎 ' + file.name;
+    document.getElementById('selectedFileName').style.display = 'block';
+  } else { showToast('Please drop a PDF file', 'error'); }
+});
+
+async function uploadPdf() {
+  const fileInput = document.getElementById('pdfFileInput');
+  const file = selectedFile || fileInput.files[0];
+
+  if (!file) { showToast('Please select a PDF file', 'error'); return; }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const btn = document.getElementById('uploadBtn');
+  btn.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,0.4);border-top-color:#fff"></span> Uploading...';
+  btn.disabled = true;
+
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('progressBar').style.width = '5%';
+
+  try {
+    const res  = await fetch('/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.success) {
+      showToast('File uploaded! Processing...', 'info');
+      pollProgress(data.task_id);
+    } else {
+      showToast(data.message || 'Upload failed', 'error');
+      resetUploadBtn();
+    }
+  } catch(e) {
+    showToast('Upload failed', 'error');
+    resetUploadBtn();
+  }
+}
+
+function resetUploadBtn() {
+  const btn = document.getElementById('uploadBtn');
+  btn.innerHTML = '<span>⬆️</span> Upload & Process';
+  btn.disabled = false;
+}
+
+function pollProgress(taskId) {
+  const interval = setInterval(async () => {
+    try {
+      const res  = await fetch('/upload_status/' + taskId);
+      const data = await res.json();
+
+      const pct = data.progress || 0;
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('uploadStatusText').innerText =
+        (data.status === 'completed' ? '✅ Processing complete!' :
+         data.status === 'error'     ? '❌ Error: ' + (data.message || 'Unknown') :
+         '⏳ Processing... ' + pct + '%');
+
+      if (data.status === 'completed' || data.status === 'error') {
+        clearInterval(interval);
+        resetUploadBtn();
+        if (data.status === 'completed') {
+          showToast('Document processed and indexed!', 'success');
+          loadDocuments();
+          loadStats();
+          selectedFile = null;
+          document.getElementById('selectedFileName').style.display = 'none';
+        }
+      }
+    } catch(e) { clearInterval(interval); }
+  }, 1500);
+}
+
+// ── DOCUMENTS ─────────────────────────────────────────────────
+async function loadDocuments() {
+  try {
+    const res  = await fetch('/documents');
+    const data = await res.json();
+    const list = document.getElementById('docList');
+
+    if (!data.success || !data.documents.length) {
+      list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📂</div><div class="empty-state-text">No documents uploaded yet</div></div>';
+      return;
+    }
+
+    list.innerHTML = data.documents.map(d => `
+      <div class="doc-item">
+        <div class="doc-icon">📄</div>
+        <div class="doc-info">
+          <div class="doc-name">${d.original_filename || d.filename}</div>
+          <div class="doc-date">${new Date(d.upload_date).toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'})}</div>
+        </div>
+        <button class="btn btn-danger" onclick="deleteDoc(${d.doc_id}, this)">🗑 Delete</button>
+      </div>
+    `).join('');
+  } catch(e) { showToast('Failed to load documents', 'error'); }
+}
+
+async function deleteDoc(docId, btn) {
+  if (!confirm('Delete this document? This will remove it from your knowledge base.')) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/documents/' + docId, { method: 'DELETE' });
+    const d   = await res.json();
+    if (d.success) { showToast('Document deleted', 'success'); loadDocuments(); loadStats(); }
+    else showToast(d.message || 'Deletion failed', 'error');
+  } catch(e) { showToast('Deletion failed', 'error'); btn.disabled = false; }
+}
+
+// ── BATCH (client-side live processing) ───────────────────────
+let batchQuestions    = [];
+let batchResults      = [];
+let batchRunning      = false;
+let batchShouldStop   = false;
+let batchSelectedFile = null;
+
+const batchDZ = document.getElementById('batchDropZone');
+batchDZ.addEventListener('dragover', e => { e.preventDefault(); batchDZ.classList.add('drag-over'); });
+batchDZ.addEventListener('dragleave', () => batchDZ.classList.remove('drag-over'));
+batchDZ.addEventListener('drop', e => {
+  e.preventDefault(); batchDZ.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) { batchSelectedFile = f; showBatchFileName(f.name); }
+});
+
+function handleBatchFileSelect(e) {
+  batchSelectedFile = e.target.files[0];
+  if (batchSelectedFile) showBatchFileName(batchSelectedFile.name);
+}
+
+function showBatchFileName(name) {
+  const el = document.getElementById('batchFileName');
+  el.innerText = '📎 ' + name; el.style.display = 'block';
+}
+
+async function runBatch() {
+  const file = batchSelectedFile || document.getElementById('excelFileInput').files[0];
+  if (!file) { showToast('Please select an Excel file first', 'error'); return; }
+
+  // Parse Excel client-side using SheetJS
+  const buffer = await file.arrayBuffer();
+  const wb     = XLSX.read(buffer, { type: 'array' });
+  const ws     = wb.Sheets[wb.SheetNames[0]];
+  const rows   = XLSX.utils.sheet_to_json(ws);
+
+  batchQuestions = rows
+    .map(r => (r['Question'] || r['question'] || '').toString().trim())
+    .filter(q => q.length > 0);
+
+  if (!batchQuestions.length) {
+    showToast('No questions found. Make sure the column is named "Question"', 'error');
+    return;
+  }
+
+  // Reset state
+  batchResults      = [];
+  batchRunning      = true;
+  batchShouldStop   = false;
+  const counts      = { APPROVED: 0, DENIED: 0, UNCLEAR: 0 };
+
+  // UI setup
+  document.getElementById('batchRunBtn').style.display  = 'none';
+  document.getElementById('batchStopBtn').style.display = 'inline-flex';
+  document.getElementById('batchProgressWrap').style.display = 'block';
+  document.getElementById('batchProgressBar').style.width    = '0%';
+  document.getElementById('batchResultsSection').style.display = 'block';
+  document.getElementById('batchResultsList').innerHTML = '';
+  document.getElementById('batchExportBtn').style.display = 'none';
+  updateBatchCounts(counts);
+
+  const total = batchQuestions.length;
+
+  for (let i = 0; i < total; i++) {
+    if (batchShouldStop) break;
+
+    const q = batchQuestions[i];
+    const pct = Math.round(((i) / total) * 100);
+    document.getElementById('batchProgressBar').style.width = pct + '%';
+    document.getElementById('batchProgressText').innerText  = `Processing ${i + 1} of ${total}...`;
+    document.getElementById('batchCounter').innerText       = `(${i + 1}/${total})`;
+
+    // Insert a "loading" placeholder card
+    const placeholderId = 'batchItem-' + i;
+    const placeholder   = document.createElement('div');
+    placeholder.id      = placeholderId;
+    placeholder.className = 'history-item';
+    placeholder.innerHTML = `
+      <div class="history-q">
+        <span class="history-q-icon">❓</span>
+        <span>${escHtml(q)}</span>
+      </div>
+      <div class="history-a" style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">
+        <span class="spinner" style="border-color:rgba(100,116,139,0.3);border-top-color:var(--blue)"></span>
+        Analysing...
+      </div>`;
+    document.getElementById('batchResultsList').appendChild(placeholder);
+    placeholder.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    try {
+      const res  = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        const verdict = data.verdict || 'UNCLEAR';
+        counts[verdict] = (counts[verdict] || 0) + 1;
+        updateBatchCounts(counts);
+
+        batchResults.push({
+          Question:    q,
+          Verdict:     verdict,
+          Answer:      data.answer,
+          Clause:      data.clause_reference,
+          Source:      data.source_doc + ' (Pg ' + data.source_page + ')',
+          Confidence:  (data.confidence * 100).toFixed(1) + '%'
+        });
+
+        // Replace placeholder with full result + feedback
+        placeholder.innerHTML = buildBatchResultCard(q, data, i);
+      } else {
+        batchResults.push({ Question: q, Verdict: 'ERROR', Answer: data.message || 'Failed', Clause: '', Source: '', Confidence: '' });
+        placeholder.innerHTML = buildBatchErrorCard(q, data.message || 'Failed to get answer');
+      }
+    } catch(e) {
+      batchResults.push({ Question: q, Verdict: 'ERROR', Answer: 'Network error', Clause: '', Source: '', Confidence: '' });
+      placeholder.innerHTML = buildBatchErrorCard(q, 'Network error');
+    }
+
+    // Small delay to avoid hammering the server
+    if (i < total - 1 && !batchShouldStop) await sleep(300);
+  }
+
+  // Done
+  batchRunning = false;
+  const done   = batchShouldStop ? `Stopped after ${batchResults.length} of ${total}` : `All ${total} questions processed!`;
+  document.getElementById('batchProgressBar').style.width   = '100%';
+  document.getElementById('batchProgressText').innerText    = '✅ ' + done;
+  document.getElementById('batchRunBtn').style.display      = 'inline-flex';
+  document.getElementById('batchStopBtn').style.display     = 'none';
+  document.getElementById('batchExportBtn').style.display   = 'inline-flex';
+  document.getElementById('batchRunBtn').innerHTML          = '<span>🔄</span> Run Again';
+  showToast(done, 'success');
+  loadStats();
+}
+
+function stopBatch() {
+  batchShouldStop = true;
+  document.getElementById('batchStopBtn').disabled  = true;
+  document.getElementById('batchProgressText').innerText = '⛔ Stopping after current question...';
+}
+
+function buildBatchResultCard(q, data, idx) {
+  const vIcons = { APPROVED: '✅', DENIED: '❌', UNCLEAR: '⚠️', ERROR: '🔴' };
+  const v      = data.verdict || 'UNCLEAR';
+  const conf   = (data.confidence * 100).toFixed(1);
+  const aid    = data.answer_id;
+
+  return `
+    <div class="history-q">
+      <span class="history-q-icon">❓</span>
+      <span>${escHtml(q)}</span>
+    </div>
+    <div class="history-a">
+      <div class="history-a-meta">
+        <span class="verdict-badge ${v}">${vIcons[v] || '❓'} ${v}</span>
+        <span class="confidence-pill">${conf}% confidence</span>
+        ${data.source_doc && data.source_doc !== 'N/A'
+          ? `<span class="source-tag">📄 ${escHtml(data.source_doc)} · Pg ${data.source_page}</span>`
+          : ''}
+      </div>
+      <div class="history-a-text" style="margin-bottom:8px">${escHtml(data.answer)}</div>
+      ${data.clause_reference && data.clause_reference !== 'N/A'
+        ? `<div class="clause-text" style="margin-bottom:10px">${escHtml(data.clause_reference)}</div>`
+        : ''}
+
+      <!-- Inline feedback -->
+      <div class="feedback-section" id="batchFb-${aid}" style="margin-top:10px;padding-top:10px">
+        <div class="feedback-label">🤔 Is this answer correct?</div>
+        <div class="feedback-actions">
+          <button class="feedback-btn correct" onclick="batchFeedbackCorrect(${aid}, this)">👍 Correct</button>
+          <button class="feedback-btn incorrect" onclick="batchToggleCorrection(${aid})">👎 Incorrect</button>
+        </div>
+        <div id="batchCorrForm-${aid}" style="display:none">
+          <div class="correction-form">
+            <label>Correct Verdict</label>
+            <select class="verdict-select" id="batchCorrVerdict-${aid}">
+              <option value="APPROVED">✅ APPROVED</option>
+              <option value="DENIED">❌ DENIED</option>
+              <option value="UNCLEAR">⚠️ UNCLEAR</option>
+            </select>
+            <label style="margin-top:10px">Correct Explanation</label>
+            <textarea id="batchCorrText-${aid}" rows="2">${escHtml(data.answer)}</textarea>
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button class="submit-correction" onclick="batchSubmitCorrection(${aid})">💾 Save</button>
+              <button onclick="document.getElementById('batchCorrForm-${aid}').style.display='none'"
+                style="background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:13px">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function buildBatchErrorCard(q, msg) {
+  return `
+    <div class="history-q">
+      <span class="history-q-icon">❓</span><span>${escHtml(q)}</span>
+    </div>
+    <div class="history-a">
+      <span class="verdict-badge DENIED">🔴 ERROR</span>
+      <div class="history-a-text" style="margin-top:8px;color:var(--red)">${escHtml(msg)}</div>
+    </div>`;
+}
+
+function updateBatchCounts(c) {
+  document.getElementById('batchCountApproved').innerText = `✅ ${c.APPROVED || 0} Approved`;
+  document.getElementById('batchCountDenied').innerText   = `❌ ${c.DENIED   || 0} Denied`;
+  document.getElementById('batchCountUnclear').innerText  = `⚠️ ${c.UNCLEAR  || 0} Unclear`;
+}
+
+// Batch feedback helpers
+function batchFeedbackCorrect(aid, btn) {
+  const section = document.getElementById('batchFb-' + aid);
+  section.innerHTML = `<div class="feedback-toast saved">✅ Answer confirmed and saved!</div>`;
+  showToast('Answer confirmed', 'success');
+}
+
+function batchToggleCorrection(aid) {
+  const f = document.getElementById('batchCorrForm-' + aid);
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function batchSubmitCorrection(aid) {
+  const verdict     = document.getElementById('batchCorrVerdict-' + aid).value;
+  const explanation = document.getElementById('batchCorrText-' + aid).value.trim();
+  if (!explanation) { showToast('Please enter a correction', 'error'); return; }
+
+  try {
+    const res = await fetch('/edit_answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answer_id: aid, verdict, explanation })
+    });
+    const d = await res.json();
+    if (d.success) {
+      const section = document.getElementById('batchFb-' + aid);
+      section.innerHTML = `<div class="feedback-toast saved">✏️ Correction saved!</div>`;
+      showToast('Correction saved', 'success');
+    } else showToast('Failed to save correction', 'error');
+  } catch(e) { showToast('Network error', 'error'); }
+}
+
+// Export batch results to Excel using SheetJS
+function exportBatchResults() {
+  if (!batchResults.length) { showToast('No results to export', 'error'); return; }
+  const ws  = XLSX.utils.json_to_sheet(batchResults);
+  const wb  = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Batch Results');
+  XLSX.writeFile(wb, 'InsuranceIQ_Batch_Results.xlsx');
+  showToast('Results exported!', 'success');
+}
+
+// Helpers
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function escHtml(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ── HISTORY ───────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const res  = await fetch('/history');
+    const data = await res.json();
+    const container = document.getElementById('historyContainer');
+
+    if (!data.success || !data.history.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🕐</div><div class="empty-state-text">No queries yet. Ask your first question!</div></div>';
+      return;
+    }
+
+    const vIcons = { APPROVED: '✅', DENIED: '❌', UNCLEAR: '⚠️' };
+    container.innerHTML = `<div class="history-list">` +
+      data.history.map(h => {
+        const v = (h.verdict || 'UNCLEAR').trim().toUpperCase();
+        return `
+        <div class="history-item">
+          <div class="history-q">
+            <span class="history-q-icon">❓</span>
+            <span>${escHtml(h.question)}</span>
+          </div>
+          <div class="history-a">
+            <div class="history-a-meta">
+              <span class="verdict-badge ${v}">${vIcons[v] || '❓'} ${v}</span>
+              <span class="confidence-pill">${(h.confidence * 100).toFixed(1)}% confidence</span>
+              ${h.source_doc !== 'N/A' ? `<span class="source-tag">📄 ${escHtml(h.source_doc)} · Pg ${h.source_page}</span>` : ''}
+            </div>
+            <div class="history-a-text">${escHtml(h.answer)}</div>
+            ${h.clause_reference && h.clause_reference !== 'N/A'
+              ? `<div class="clause-text" style="margin-top:8px">${escHtml(h.clause_reference)}</div>`
+              : ''}
+          </div>
+        </div>`;
+      }).join('') +
+    `</div>`;
+  } catch(e) { showToast('Failed to load history', 'error'); }
+}
+
+async function exportHistory() {
+  window.location.href = '/export';
+}
+
+// ── LOGOUT ────────────────────────────────────────────────────
+function logout() {
+  window.location.href = '/logout';
+}
+</script>
+</body>
+</html>
